@@ -8,11 +8,11 @@ from .rules import JS, Match
 from .masking import mask_text
 
 AUTH_NAME = re.compile(r"(?i)(login[_]?required|logged[_]?in|jwt|auth|permission|requires?_|token_required|roles?_|admin_required|protect|verify|current_user|get_current|oauth|api_key_required)")
-INLINE_AUTH = re.compile(r"(session\s*\[|session\.get\(|current_user|\bg\.user\b|Authorization|abort\(\s*40[13]|HTTPException\([^)]*40[13]|jwt\.decode|is_authenticated|is_admin|req\.user|req\.session|res\.status\(\s*40[13]\))")
-OWNERSHIP = re.compile(r"""(?i)(?:(?:user_id|owner(?:_id)?|\.user|userId)\s*(?:==|!=|===|!==)|(?:==|!=|===|!==)\s*(?:session|current_user|g\.user|req\.user|request\.user)|(?:filter_by|filter|where|find\w*)\([^)\n]*(?:user_id|owner|userId)[^)\n]*(?:session|current_user|g\.user|req\.user)|current_user\.(?:id|has_access|can)|(?:can|has)_(?:access|permission)\()""")
+INLINE_AUTH = re.compile(r"(session\s*\[|session\.get\(|current_user|\bg\.user\b|Authorization|abort\(\s*40[13]|HTTPException\([^)]*40[13]|jwt\.decode|is_authenticated|is_admin|is_staff|is_superuser|has_perm|req\.user|req\.session|res\.status\(\s*40[13]\))")
+OWNERSHIP = re.compile(r"""(?i)(?:(?:user_id|owner(?:_id)?|\.user|userId|\.id)\s*(?:==|!=|===|!==)|(?:==|!=|===|!==)\s*(?:session|current_user|g\.user|req\.user|request\.user)|(?:filter_by|filter|where|find\w*)\([^)\n]*(?:user_id|owner|userId)[^)\n]*(?:session|current_user|g\.user|req\.user)|current_user\.(?:id|has_access|can)|(?:can|has)_(?:access|permission)\(|(?:objects\.(?:filter|get)|get_object_or_404)\([^)\n]*(?:owner|user|author)\w*\s*=\s*request\.user)""")
 VALIDATION = re.compile(r"(?i)(validate|schema|basemodel|marshmallow|wtforms|jsonschema|cerberus|pydantic|isinstance\(|\bjoi\b|\bzod\b|\byup\b|celebrate|express-validator|checkSchema)")
 DB_HINT = re.compile(r"(?i)(execute|\.get\(|\.query|\.filter|find\w*\(|select\s|\.where|\.first\()")
-BODY_READ = re.compile(r"request\.(?:get_json\(|json\b|form\b|data\b|values\b)|req\.body")
+BODY_READ = re.compile(r"request\.(?:get_json\(|json\b|form\b|data\b|values\b|POST\b|body\b)|req\.body")
 PUBLIC_PATH = re.compile(r"(?i)^/?(?:$|login|logout|register|signup|sign-up|signin|health|healthz|ping|static|favicon|docs|openapi|robots|index|home|about|public|auth|token|oauth|callback|forgot|reset)\b")
 SENSITIVE_PATH = re.compile(r"(?i)(admin|delete|remove|destroy|user|account|export|config|setting|internal|debug|backup|payment|billing|secret|key|dump|manage|upload)")
 CRITICAL_PATH = re.compile(r"(?i)(admin|delete|remove|destroy|payment|billing|backup|dump|secret)")
@@ -163,6 +163,58 @@ def _js(f: SourceFile, out: _Out):
                 m.group("path"), "handler", status, note, body, read_line)
 
 
+
+def _fname(n) -> str:
+    """Name of a Name or Attribute node (views.admin_users -> admin_users), else empty."""
+    return n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else ""
+
+
+# ------------------------------------------------------------------ Django (urls.py -> view functions / classes)
+_DJ_AUTH = re.compile(r"(?i)login_required|permission_required|user_passes_test|staff_member_required|LoginRequiredMixin|PermissionRequiredMixin|UserPassesTestMixin|IsAuthenticated|IsAdminUser|permission_classes")
+
+
+def _django(files: list[SourceFile], out: "_Out"):
+    defs: dict[str, tuple[SourceFile, ast.AST]] = {}
+    trees = {}
+    for f in files:
+        if f.ext == ".py":
+            try:
+                trees[f.path] = ast.parse(f.text)
+            except (SyntaxError, ValueError):
+                continue
+            for n in ast.walk(trees[f.path]):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name not in defs:
+                    defs[n.name] = (f, n)
+    for f in files:
+        if f.name != "urls.py" or f.path not in trees:
+            continue
+        for call in (n for n in ast.walk(trees[f.path]) if isinstance(n, ast.Call) and _fname(n.func) in ("path", "re_path", "url")):
+            if len(call.args) < 2 or not (isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str)):
+                continue
+            route, view = call.args[0].value, call.args[1]
+            if isinstance(view, ast.Call) and _fname(view.func) == "include":
+                continue
+            node = view.func.value if isinstance(view, ast.Call) and _fname(view.func) == "as_view" else view
+            name = _fname(node)
+            if name not in defs:
+                continue
+            vf, vn = defs[name]
+            path = "/" + re.sub(r"^\^|\$$", "", route).lstrip("/")
+            body = "\n".join(vf.lines[vn.lineno - 1: vn.end_lineno])
+            deco = " ".join(ast.unparse(d) for d in getattr(vn, "decorator_list", []))
+            bases = " ".join(ast.unparse(b) for b in getattr(vn, "bases", []))
+            guard = f"{deco} {bases} {body[:400] if isinstance(vn, ast.ClassDef) else ''}"
+            if "AllowAny" not in guard and _DJ_AUTH.search(guard):
+                status, note = "protected", "Auth via " + (_DJ_AUTH.search(guard).group(0))
+            elif INLINE_AUTH.search(body):
+                status, note = "unknown", "Inline auth check found; verify it."
+            else:
+                status, note = "unprotected", ""
+            methods = ["POST"] if re.search(r"request\.(?:POST|body)|method\s*==\s*[\"']POST|def post\(", body) else ["GET"]
+            read = next((vn.lineno + k for k, ln in enumerate(body.split("\n")) if BODY_READ.search(ln)), 0)
+            out.add(vf, vn.lineno, vf.lines[vn.lineno - 1], methods, path, name, status, note, body, read)
+
+
 def analyze_routes(files: list[SourceFile]):
     out = _Out()
     for f in files:
@@ -172,5 +224,6 @@ def analyze_routes(files: list[SourceFile]):
             _py(f, out)
         elif f.ext in JS:
             _js(f, out)
+    _django(files, out)
     out.endpoints.sort(key=lambda e: ({"unprotected": 0, "unknown": 1, "protected": 2}[e.auth_status], e.file, e.line))
     return out.endpoints, out.matches

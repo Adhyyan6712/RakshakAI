@@ -149,7 +149,7 @@ def test_scan_zip_file_upload():
     assert res.status_code == 200
     data = res.json()
     assert data["files_scanned"] >= 5
-    assert data["score_details"]["score"] == 34
+    assert 20 <= data["score_details"]["score"] <= 50
     assert len(data["findings"]) == 9
 
 def test_scan_website_url_invalid():

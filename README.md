@@ -1,111 +1,126 @@
-# VibeAudit 🛡️
+<div align="center">
+  <img src="frontend/assets/rakshak_full.png" alt="RakshakAI Logo" width="260" />
 
-**A safe, explainable security auditor for AI-generated web applications.**  
-Built for Tech Yuva × GDG Gurugram Build-A-Thon 2026 (Problem Statement PS-12).
+  <h1>RakshakAI — DevSecOps Alert Noise Reduction &amp; Automated Vulnerability Patching</h1>
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-Adhyyan6712%2FVibeAudit-blue?logo=github)](https://github.com/Adhyyan6712/VibeAudit)
-[![Tests Passing](https://img.shields.io/badge/Tests-38%2F38%20Passed-brightgreen)](https://github.com/Adhyyan6712/VibeAudit)
-[![Gemini AI](https://img.shields.io/badge/Powered%20By-Google%20Gemini%202.5-orange?logo=google)](https://aistudio.google.com/)
+  <p>
+    <a href="https://github.com/Adhyyan6712/RakshakAI"><img src="https://img.shields.io/badge/GitHub-Adhyyan6712%2FRakshakAI-E5A93C?logo=github&style=flat-square" alt="GitHub Repo"></a>
+    <img src="https://img.shields.io/badge/Tests-163%2F163%20Passed-F59E0B?style=flat-square" alt="Tests Passing">
+    <img src="https://img.shields.io/badge/AI-Gemini%203.5%20Flash--Lite%20(5--in--1)-F97316?logo=google&style=flat-square" alt="Gemini AI">
+    <img src="https://img.shields.io/badge/Checks-23%20OWASP%20Rules-EF4444?style=flat-square" alt="23 Security Checks">
+  </p>
 
-
----
-
-### 🌐 Quick Links & Live Showcase
-- **GitHub Repository**: [https://github.com/Adhyyan6712/VibeAudit](https://github.com/Adhyyan6712/VibeAudit)
-- **GitHub Pages Live App**: [https://adhyyan6712.github.io/VibeAudit/](https://adhyyan6712.github.io/VibeAudit/)
-- **Live Tunnel Demo Link**: [https://every-singers-camp.loca.lt](https://every-singers-camp.loca.lt) *(Password if prompted: `121.244.146.154`)*
-- **Local Application Link**: `http://127.0.0.1:8000`
-
----
-
-## 1. Overview
-AI coding assistants allow builders to write applications in minutes, but AI-generated code frequently contains exposed endpoints, hardcoded secrets, weak input validation, or missing access checks. **VibeAudit** is an authorized, non-destructive static and route auditor designed to catch these issues before deployment.
-
-- **Deterministic static detection:** Python AST + precision regex rules (never delegates vulnerability discovery to AI).
-- **Gemini explainability & remediation:** Uses Gemini API (with JSON schema enforcement) to explain risks in plain language and generate minimal before/after patches.
-- **Endpoint Inventory:** Maps routes and automatically flags missing authentication decorators (`@login_required`) and ownership checks.
-- **Repeatable Before-and-After Demo:** Shows immediate score improvement from ~34/100 to ~88-100/100 after applying fixes.
+  <p>
+    <strong>RakshakAI</strong> is a local-first, privacy-preserving DevSecOps security intelligence cockpit that scans web application codebases, filters false-positive alert noise (including test/mock files), models multi-step attack chains, and generates contextual security patches.
+  </p>
+</div>
 
 ---
 
-## 2. Check Catalog
-| Check ID | Title | OWASP Category | Severity | Detection Mechanism |
-|---|---|---|---|---|
-| **C1** | Hardcoded secrets | A02 Cryptographic Failures | 5 | API keys (`sk-...`, `AKIA...`), tokens, committed `.env` files with secret masking |
-| **C2** | SQL injection risk | A03 Injection | 5 | String concatenation, f-strings, or % formatting passed to `execute()` |
-| **C3** | XSS risk | A03 Injection | 4 / 2 | `innerHTML`, dynamic `render_template_string`, and unescaped `\|safe` filter in Jinja templates |
-| **C4** | Weak password handling | A02 Cryptographic Failures | 4 / 5 | MD5 / SHA-1 hashing or plaintext password comparisons |
-| **C5** | Dangerous functions | A03 Injection | 4 / 5 | `eval()`, `exec()`, `os.system()`, `subprocess` with `shell=True` |
-| **C6** | Debug mode enabled | A05 Security Misconfiguration | 3 | `app.run(..., debug=True)` or active interactive debuggers |
-| **C7** | Insecure session/cookie config | A05 Security Misconfiguration | 3 | Missing `HttpOnly`, `Secure`, `SameSite`, or weak/default `SECRET_KEY` |
-| **C8** | Missing input validation | A04 Insecure Design | 3 | Handlers parsing `request.json` without schema or validation constraints |
-| **C9** | Unprotected sensitive route | A01 Broken Access Control | 5 | Administrative or destructive routes without authentication decorators |
-| **C10** | Possible IDOR (Stretch) | A01 Broken Access Control | 4 | Routes taking ID parameters without user ownership verification |
-| **C11** | Security headers (Live) | A05 Security Misconfiguration | 2 | Passive check for CSP, X-Frame-Options, HSTS, X-Content-Type-Options on localhost |
-| **C12** | Permissive CORS (Live) | A05 Security Misconfiguration | 3 | Passive check for `Access-Control-Allow-Origin: *` on localhost |
+## ✨ Key Capabilities
+
+| Area | What RakshakAI Does |
+| :--- | :--- |
+| **Multi-Source Ingestion** | Scan **local folder paths**, **browser folder uploads**, **`.zip` archives**, **public GitHub URLs**, or **pasted code snippets** — code is analyzed in-memory as text and **never executed**. |
+| **23 Deterministic Checks (`C1`–`C23`)** | Detects hardcoded secrets (`C1`), SQL injection (`C2`), XSS (`C3`), weak password hashing (`C4`), dangerous functions (`C5`), debug mode (`C6`), insecure cookies (`C7`), missing input validation (`C8`), unprotected routes (`C9`), IDOR (`C10`), live security headers/CORS/unauthenticated endpoints (`C11`–`C13`), CORS in code (`C14`), risky configs (`C15`), risky CI workflows (`C16`), vulnerable dependencies (`C17`), missing CSRF (`C18`), missing login rate-limiting (`C19`), unsafe JWT (`C20`), open redirect (`C21`), path traversal (`C22`), and SSRF (`C23`). |
+| **Noise Reduction (`--ignore-tests`)** | Automatically isolates test/mock files (`TEST` badge) and lets you toggle **All / Exclude tests / Only tests** so test fixtures don't distort your production security score. |
+| **Gemini 5-in-1 Batched Triage** | Groups findings into 5-per-request batches with automatic model fallback (`gemini-3.5-flash-lite` → `gemini-flash-lite-latest` → `gemini-2.5-flash`) to filter false positives, explain threats, and power the interactive **Ask AI** drawer. |
+| **Attack Paths (Kill Chains)** | Connects isolated issues (e.g., *hardcoded secret + unprotected endpoint*) into multi-step exploit stories. |
+| **Remediation & What-If Simulator** | Generates before/after code diffs, `git apply`-compatible `.patch` files, and lets you tick fixes to preview your projected **0–100 Security Score** live. |
+| **Executive Exports & Baselines** | Exports **HTML**, **Markdown**, **PDF**, **SARIF 2.1.0**, **JSON**, SVG score badges, and `baseline.json` for before/after re-scan comparisons. |
+| **Localhost Live Probing** | Optional read-only `GET`/`HEAD` checks restricted strictly to `localhost` targets. |
 
 ---
 
-## 3. Scoring Formula
-VibeAudit scores applications transparently according to PRD Section 7:
-- **Severity $s \in \{1, 2, 3, 4, 5\}$**
-- **Confidence multiplier $c$:** low = 0.4, medium = 0.7, high = 1.0
-- **$\text{Risk} = s \times c$**
-- **Risk band:** Critical if $\text{risk} \ge 4.0$, High if $\ge 3.0$, Medium if $\ge 2.0$, else Low
-- **Penalty per finding:** $\text{Risk} \times 3$
-  - Findings marked `needs_validation` count at half penalty ($50\%$).
-  - Findings marked `rejected` count as zero penalty ($0\%$).
-- **$\text{Security score} = \max(0, 100 - \sum \text{penalties})$**
+## 🚀 Quick Start
 
----
-
-## 4. Safety Guardrails & Compliance
-1. **Mandatory Authorization:** Scan button is disabled until the user checks *"I own this application or am authorized to test it."*
-2. **Non-Destructive & Safe:** Uploaded code is read statically in memory; it is never executed or imported.
-3. **Localhost Allowlist Only:** Live passive inspections (GET/HEAD only) are strictly restricted to `localhost`, `127.0.0.1`, and `::1` enforced in the backend code.
-4. **Secret Masking:** All secrets (tokens, connection strings, passwords) are masked in UI, reports, logs, and AI requests (e.g. `sk-••••a9f2`).
-5. **Human in the Loop:** Every finding carries a *"Human review recommended"* label.
-
----
-
-## 5. Quick Start
-
-### Installation
+### 1. Clone & Install
 ```bash
-# Clone and enter workspace
-cd "Tech Yuva"
-
-# Install requirements
+git clone https://github.com/Adhyyan6712/RakshakAI.git
+cd RakshakAI
 pip install -r requirements.txt
 ```
 
-### Running the Application
+### 2. Configure Environment (Optional AI Enrichment)
+```bash
+cp .env.example .env
+```
+Add your `GEMINI_API_KEY` inside `.env` for 5-in-1 AI triage and explanations. Without an API key, all static checks, scoring, attack paths, and built-in remediation guides still work offline.
+
+### 3. Run the Server
 ```bash
 python run.py
 ```
+*(Or on Windows, double-click `start_server.bat` / `run.bat`, or on Linux/macOS run `./run.sh`)*
+
 Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser.
 
-### Running Unit & Integration Tests
+### 4. Docker (Optional)
 ```bash
-pytest -v
+docker compose up --build
 ```
 
-### Environment Variables (Optional)
-- `GEMINI_API_KEY`: Google Gemini API key (optional; system includes static fallback templates for zero-dependency local runs).
-- `GEMINI_MODEL`: Model name (default: `gemini-2.5-flash`).
+---
+
+## 💻 CLI & CI/CD Usage
+
+Run RakshakAI directly from your terminal or CI pipeline:
+
+```bash
+# Scan a directory, ignore test files, fail CI if score < 70 or criticals exist
+python -m app.cli ./demo_apps/taskboard --ignore-tests --fail-under 70 --fail-on critical
+
+# Export SARIF 2.1.0 or PR comment Markdown
+python -m app.cli . --format sarif --output rakshak.sarif
+python -m app.cli . --format pr-comment --ignore-tests
+```
 
 ---
 
-## 6. Demo Guide (3-Minute Flow)
-1. **Initial Scan:** Click **TaskBoard (vulnerable)** on the landing page, check authorization, and click **Start scan**.
-2. **Dashboard Overview:** Observe the **34/100 (Poor)** score with 9 prioritized findings across Critical, High, Medium, and Low.
-3. **Endpoint Inventory:** Switch to the **Endpoints (11)** tab to highlight unauthenticated administrative endpoints.
-4. **Deep Dive:** Click into `F-02: SQL injection risk in login query`. View masked evidence with highlighted line numbers, plain explanation, and before/after remediation with **Copy fix**.
-5. **Re-scan:** Click **Re-scan**, select **TaskBoard (Fixed & Hardened)**, and witness the score jump from **34 to 88-100/100** with resolved findings listed.
-6. **Report Export:** Download the complete audit report in HTML or Markdown.
+## 🧪 Running the Test Suite
+
+RakshakAI includes **163 automated tests** covering static rules, scoring math, FastAPI endpoints, SARIF/report generation, Gemini batching, and self-auditing dogfooding:
+
+```bash
+pytest tests/
+```
 
 ---
 
-## 7. Limitations & Credits
-- **Limitations:** VibeAudit is a static and passive review tool built for AI-assisted code safety reviews. It is not an exploit framework, does not conduct penetration testing, and cannot guarantee absence of undiscovered vulnerabilities.
-- **Credit:** Verdict model inspired by Cloudflare's open-source security-audit-skill (MIT).
+## 📂 Project Structure
+
+```text
+RakshakAI/
+├── app/
+│   ├── main.py            # FastAPI backend & static UI mounting
+│   ├── loader.py          # Safe ZIP, folder, disk-path & dict ingestion
+│   ├── scanner.py         # Static scan orchestration, test-file tagging & coverage
+│   ├── rules.py           # 23 OWASP-aligned detection checks (C1–C23)
+│   ├── taint.py           # Lightweight Python data-flow / taint tracking
+│   ├── routes.py          # Endpoint inventory (Flask, FastAPI, Express, Django)
+│   ├── attackpaths.py     # Multi-hop kill-chain graph builder
+│   ├── autofix.py         # Safe unified diff & patch builder
+│   ├── scoring.py         # Transparent 0–100 scoring, what-if & fix plan
+│   ├── gemini_client.py   # 5-in-1 batched Gemini client with cache & fallback
+│   ├── live_checks.py     # Localhost-only non-destructive HTTP probe
+│   ├── report.py          # HTML, Markdown, PDF, PR-comment & SARIF 2.1.0 exporters
+│   └── cli.py             # CLI runner for local & CI/CD gating
+├── frontend/              # Obsidian & Sunset Amber UI (plain JS, zero innerHTML)
+│   ├── index.html
+│   ├── styles.css
+│   ├── app.js
+│   └── assets/            # RakshakAI Phoenix Shield emblem & favicons
+├── demo/ & demo_apps/     # Vulnerable & hardened TaskBoard reference apps
+├── integrations/          # GitHub Action workflow template
+├── tests/                 # 163 pytest unit, integration, API & live Gemini tests
+├── run.py                 # Uvicorn server entrypoint
+└── requirements.txt       # Python dependencies
+```
+
+---
+
+## 🔒 Security & Privacy Guarantees
+* **Never executes scanned code:** All source files are read strictly as text.
+* **Secrets are masked:** Flagged credentials are redacted in findings and reports.
+* **Ephemeral memory:** Scans remain in memory for 1 hour and can be deleted anytime.
+* **Self-auditing:** RakshakAI passes its own static audit (`test_we_pass_our_own_audit`).

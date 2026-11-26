@@ -3,6 +3,8 @@ import sqlite3
 from functools import wraps
 
 from flask import Flask, abort, jsonify, request, session
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from markupsafe import escape
 from pydantic import BaseModel, constr
 from werkzeug.security import check_password_hash
@@ -12,6 +14,7 @@ import config
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True, SESSION_COOKIE_SAMESITE="Lax")
+limiter = Limiter(get_remote_address, app=app)
 db = sqlite3.connect("tasks.db", check_same_thread=False)
 
 
@@ -43,6 +46,7 @@ def admin_required(view):
 
 
 @app.route("/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def login():
     data = LoginIn.model_validate(request.get_json())
     row = db.execute("SELECT id, pw FROM users WHERE name = ?", (data.name,)).fetchone()

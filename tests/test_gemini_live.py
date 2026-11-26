@@ -47,6 +47,10 @@ def test_gemini_call():
         print("Fix After:     ", res.fix.after)
         print("Fix Steps:     ", res.fix.steps)
 
+        print("\n--- Live Gemini 'Ask' Result ---")
+        answer = await gemini_client.ask(finding, "Why is this finding important to fix?")
+        print("Answer:        ", answer)
+
     asyncio.run(run())
 
 if __name__ == "__main__":
