@@ -21,7 +21,7 @@ import segno
 
 from . import __version__, baseline as baseline_mod, benchmark, config, gemini_client, history, report, starter_pack
 from .attackpaths import attack_paths
-from .autofix import build_patches
+from .autofix import apply_finding_fix, build_patches, restore_finding_backup
 from .hi import HI
 from .github import fetch_repo_zip, parse_repo_url
 from .live_checks import run_live_checks, validate_target
@@ -124,7 +124,7 @@ def _clean_tag(s: str) -> str:
 
 async def _run_scan(files: list[SourceFile], load_notes: list[str], project_name: str,
                     use_gemini: bool, live_url: str | None, generator: str = "", source_repo: str = "",
-                    baseline_raw: dict | None = None, ignore_tests: bool = False) -> ScanResult:
+                    baseline_raw: dict | None = None, ignore_tests: bool = False, source_path: str = "") -> ScanResult:
     if not files:
         raise HTTPException(400, "No scannable source files were found in the upload.")
     if live_url:
@@ -140,7 +140,7 @@ async def _run_scan(files: list[SourceFile], load_notes: list[str], project_name
     scan = ScanResult(scan_id=uuid.uuid4().hex, project_name=project_name.strip()[:80] or "project",
                       created_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), files_scanned=len(files),
                       findings=findings, endpoints=endpoints, notes=list(load_notes) + notes,
-                      generator=_clean_tag(generator), source_repo=source_repo)
+                      generator=_clean_tag(generator), source_repo=source_repo, source_path=source_path)
     if live_url:
         live, msg = await run_live_checks(live_url, endpoints)
         assign_ids(live, len(scan.findings) + 1)
@@ -222,6 +222,7 @@ async def scan_zip(file: UploadFile | None = File(None),
     if not consent:
         raise HTTPException(400, CONSENT_ERROR)
     live_url = live_url or website_url
+    source_path = ""
     if files and any(getattr(f, "filename", None) for f in files):
         items = []
         for uf in files:
@@ -232,6 +233,7 @@ async def scan_zip(file: UploadFile | None = File(None),
     elif folder_path and folder_path.strip():
         try:
             files_loaded, notes = await run_in_threadpool(load_local_path, folder_path)
+            source_path = folder_path.strip()
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
     elif file is not None and getattr(file, "filename", None):
@@ -271,7 +273,8 @@ async def scan_zip(file: UploadFile | None = File(None),
     else:
         raise HTTPException(400, "Please upload a zip file or folder, enter a local folder path, or select a sample.")
     return await _run_scan(files_loaded, notes, project_name, use_gemini, live_url, generator,
-                           baseline_raw=await _read_baseline(baseline), ignore_tests=ignore_tests)
+                           baseline_raw=await _read_baseline(baseline), ignore_tests=ignore_tests,
+                           source_path=source_path)
 
 
 @app.post("/scan/paste", response_model=ScanResult)
@@ -324,6 +327,45 @@ def patch_finding(scan_id: str, finding_id: str, patch: FindingPatch):
     finalize(scan)
     history.record(scan)
     return scan
+
+
+@app.post("/scan/{scan_id}/findings/{finding_id}/apply-fix")
+def apply_fix_endpoint(scan_id: str, finding_id: str):
+    """Apply a finding's fix on disk (for local folder scans) after creating a .bak backup."""
+    scan = _get(scan_id)
+    f = next((x for x in scan.findings if x.id == finding_id), None)
+    if not f:
+        raise HTTPException(404, "Finding not found.")
+    if not scan.source_path:
+        raise HTTPException(400, "One-click Apply Fix is available for local folder scans. Use Copy/Download patch for ZIP or GitHub scans.")
+    try:
+        res = apply_finding_fix(scan.source_path, f)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    f.status = "fixed"
+    f.reviewed = True
+    finalize(scan)
+    history.record(scan)
+    return {"scan": scan, "applied": res}
+
+
+@app.post("/scan/{scan_id}/findings/{finding_id}/undo-fix")
+def undo_fix_endpoint(scan_id: str, finding_id: str):
+    """Restore the .bak backup for a finding previously patched via apply-fix."""
+    scan = _get(scan_id)
+    f = next((x for x in scan.findings if x.id == finding_id), None)
+    if not f:
+        raise HTTPException(404, "Finding not found.")
+    if not scan.source_path:
+        raise HTTPException(400, "Undo Fix is only available for local folder scans.")
+    try:
+        res = restore_finding_backup(scan.source_path, f.file)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    f.status = "open"
+    finalize(scan)
+    history.record(scan)
+    return {"scan": scan, "restored": res}
 
 
 @app.post("/rescan", response_model=ScanResult)

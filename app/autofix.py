@@ -5,6 +5,7 @@ secrets) is left to the suggested-fix text. Source code is not stored: patches a
 """
 import difflib
 import re
+from pathlib import Path
 
 from .masking import mask_text
 
@@ -78,3 +79,63 @@ def build_patches(files, findings) -> str:
             _insert_import(new, imp)
         parts.append(_diff(path, old, new))
     return "\n".join(p for p in parts if p) + ("\n" if parts else "")
+
+
+def _safe_target(root_dir: str, rel_file: str) -> Path:
+    """Resolve rel_file strictly inside root_dir to prevent path traversal."""
+    root = Path(root_dir).resolve()
+    if not root.is_dir():
+        raise ValueError("Source folder no longer exists on disk.")
+    target = (root / rel_file).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise ValueError(f"Invalid or missing target file: {rel_file}")
+    return target
+
+
+def apply_finding_fix(root_dir: str, finding) -> dict:
+    """Apply a finding's fix safely on disk after creating a .bak backup."""
+    target = _safe_target(root_dir, finding.file)
+    original = target.read_text(encoding="utf-8")
+    lines = original.splitlines(keepends=True)
+    updated: str | None = None
+
+    # Prefer deterministic line-level mechanical fix when applicable
+    if 0 < finding.line <= len(lines):
+        raw_line = lines[finding.line - 1]
+        ending = "\n" if raw_line.endswith("\n") else ""
+        stripped = raw_line.rstrip("\r\n")
+        res = fix_line(finding.check_id, stripped)
+        if res:
+            new_line, imp = res
+            new_lines = list(lines)
+            new_lines[finding.line - 1] = new_line + ending
+            if imp:
+                plain = [ln.rstrip("\r\n") for ln in new_lines]
+                _insert_import(plain, imp)
+                if len(plain) > len(new_lines):
+                    new_lines = [ln + "\n" for ln in plain[:-1]] + [plain[-1] + (ending if new_lines[-1].endswith("\n") else "")]
+            updated = "".join(new_lines)
+
+    # Fallback to exact before -> after replacement when available
+    if updated is None and finding.fix.before and finding.fix.after and finding.fix.before != finding.fix.after:
+        if finding.fix.before in original:
+            updated = original.replace(finding.fix.before, finding.fix.after, 1)
+
+    if updated is None or updated == original:
+        raise ValueError("No applicable automatic code replacement matched the current file.")
+
+    backup = target.with_name(target.name + ".bak")
+    if not backup.exists():
+        backup.write_text(original, encoding="utf-8")
+    target.write_text(updated, encoding="utf-8")
+    return {"applied": True, "file": finding.file, "backup": backup.name}
+
+
+def restore_finding_backup(root_dir: str, rel_file: str) -> dict:
+    """Restore a file from its .bak backup created by apply_finding_fix."""
+    target = _safe_target(root_dir, rel_file)
+    backup = target.with_name(target.name + ".bak")
+    if not backup.is_file():
+        raise ValueError(f"No backup file found for {rel_file}.")
+    target.write_text(backup.read_text(encoding="utf-8"), encoding="utf-8")
+    return {"restored": True, "file": rel_file, "backup": backup.name}

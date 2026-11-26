@@ -147,6 +147,26 @@ async function patch(f, body) {
   } catch (e) { state.error = e.message; }
   render();
 }
+async function applyFix(f) {
+  try {
+    const res = await api(`/scan/${state.scan.scan_id}/findings/${f.id}/apply-fix`, { method: "POST" });
+    state.scan = res.scan;
+    state.error = "";
+    state.notice = `Fix applied to ${res.applied.file} (backup saved as ${res.applied.backup}).`;
+    touch(true);
+  } catch (e) { state.error = e.message; }
+  render();
+}
+async function undoFix(f) {
+  try {
+    const res = await api(`/scan/${state.scan.scan_id}/findings/${f.id}/undo-fix`, { method: "POST" });
+    state.scan = res.scan;
+    state.error = "";
+    state.notice = `Restored ${res.restored.file} from backup (${res.restored.backup}).`;
+    touch(true);
+  } catch (e) { state.error = e.message; }
+  render();
+}
 async function copy(text, label) {
   try { await navigator.clipboard.writeText(text); state.copied = label; } catch (_) { state.copied = "Copy failed"; }
   render();
@@ -693,8 +713,17 @@ function drawer(f) {
         h("div", { class: "row" }, h("strong", {}, "Before")), h("pre", { class: "before" }, f.fix.before),
         h("div", { class: "row" }, h("strong", {}, "After"), copyBtn(f.fix.after, "after", "Copy")), h("pre", { class: "after" }, f.fix.after),
         f.fix.steps.length ? h("ol", {}, f.fix.steps.map((t) => h("li", {}, t))) : null),
-      f.patch ? section("Automatic fix (a patch to review, not applied for you)", diffBlock(f.patch), h("div", { class: "row" }, copyBtn(f.patch, "patch", "Copy patch"))) :
-        section("Automatic fix", h("p", { class: "muted", id: "no-patch" }, "No safe automatic change exists for this finding. Use the suggested fix above.")),
+      f.patch ? section("Automatic fix (a patch to review, or apply with .bak backup)", diffBlock(f.patch),
+        h("div", { class: "row" },
+          copyBtn(f.patch, "patch", "Copy patch"),
+          state.scan.source_path && f.status !== "fixed" ? h("button", { class: "btn small primary", id: "apply-fix-btn", onclick: () => applyFix(f) }, "⚡ Apply Fix (with .bak backup)") : null,
+          state.scan.source_path && f.status === "fixed" ? h("button", { class: "btn small ghost", id: "undo-fix-btn", onclick: () => undoFix(f) }, "↩️ Undo Fix (Restore .bak)") : null)) :
+        section("Automatic fix",
+          state.scan.source_path && f.fix && f.fix.before && f.fix.after && f.status !== "fixed"
+            ? h("div", { class: "row" }, h("button", { class: "btn small primary", id: "apply-fix-btn", onclick: () => applyFix(f) }, "⚡ Apply Fix (with .bak backup)"))
+            : state.scan.source_path && f.status === "fixed"
+              ? h("div", { class: "row" }, h("button", { class: "btn small ghost", id: "undo-fix-btn", onclick: () => undoFix(f) }, "↩️ Undo Fix (Restore .bak)"))
+              : h("p", { class: "muted", id: "no-patch" }, "No safe automatic change exists for this finding. Use the suggested fix above.")),
       section("Use your AI assistant or your team",
         h("div", { class: "row" },
           copyBtn(f.fix_prompt, "prompt", "Copy fix prompt for my AI tool"),

@@ -134,6 +134,7 @@ class ScanResult(BaseModel):
     comparison: Optional[Comparison] = None
     generator: str = ""
     source_repo: str = ""
+    source_path: str = ""
     coverage: Optional[Coverage] = None
     badges: list[str] = Field(default_factory=list)
     baseline: list[BaselineEntry] = Field(default_factory=list)

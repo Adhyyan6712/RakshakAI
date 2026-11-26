@@ -114,3 +114,46 @@ def test_batch_prompt_and_schema():
     batch = _BatchResponse.model_validate_json(raw_json)
     assert len(batch.findings) == 1
     assert batch.findings[0].verdict == "confirmed"
+
+
+def test_apply_and_undo_fix_on_local_folder(tmp_path):
+    p = tmp_path / "fixable_app"
+    p.mkdir()
+    app_file = p / "app.py"
+    original_code = "from flask import Flask\napp = Flask(__name__)\napp.run(debug=True)\n"
+    app_file.write_text(original_code, encoding="utf-8")
+
+    res = client.post("/scan", data={"consent": "true", "folder_path": str(p), "use_gemini": "false"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["source_path"] == str(p)
+    c6 = next(f for f in data["findings"] if f["check_id"] == "C6")
+
+    # Apply fix
+    r_apply = client.post(f"/scan/{data['scan_id']}/findings/{c6['id']}/apply-fix")
+    assert r_apply.status_code == 200
+    assert r_apply.json()["applied"]["applied"] is True
+    assert (p / "app.py.bak").read_text(encoding="utf-8") == original_code
+    patched_text = app_file.read_text(encoding="utf-8")
+    assert "debug=True" not in patched_text
+    assert 'os.environ.get("FLASK_DEBUG")' in patched_text
+
+    # Undo fix
+    r_undo = client.post(f"/scan/{data['scan_id']}/findings/{c6['id']}/undo-fix")
+    assert r_undo.status_code == 200
+    assert r_undo.json()["restored"]["restored"] is True
+    assert app_file.read_text(encoding="utf-8") == original_code
+
+
+def test_apply_fix_blocks_path_traversal(tmp_path):
+    from app.autofix import apply_finding_fix
+    from app.models import Finding, Fix
+    import pytest
+
+    evil = Finding(
+        id="F-99", check_id="C6", title="Debug", file="../../etc/passwd", line=1,
+        evidence="debug=True", severity=3, confidence="high", risk=3.0, band="Medium",
+        fix=Fix(before="a", after="b")
+    )
+    with pytest.raises(ValueError):
+        apply_finding_fix(str(tmp_path), evil)
