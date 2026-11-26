@@ -55,7 +55,14 @@ python run.py
 
 Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser.
 
-### 4. Docker (Optional)
+### 4. Deploy Live from GitHub (Free Public URL on Render)
+Because RakshakAI runs a Python FastAPI backend + web UI together, this repo includes a ready-to-use `render.yaml` Blueprint:
+1. Go to **[dashboard.render.com](https://dashboard.render.com/)** and sign in with GitHub.
+2. Click **New +** → **Blueprint** and select **`Adhyyan6712/RakshakAI`**.
+3. Optionally paste your `GEMINI_API_KEY` when prompted (or leave blank for offline static + built-in mode) and click **Apply**.
+4. Render builds and launches your live `https://rakshakai.onrender.com` URL automatically.
+
+### 5. Docker (Optional)
 ```bash
 docker compose up --build
 ```
