@@ -308,10 +308,8 @@ function topBar() {
 function startView() {
   const startBtn = h("button", { class: "btn primary big", disabled: true, onclick: () => {
     if (state.folderFiles && state.folderFiles.length) runScan(null);
-    else if (state.folderPath.trim()) runScan(null);
     else if (state.file) runScan(state.file);
     else if (state.repo.trim()) runGithub();
-    else runPaste();
   } }, "Start scan");
   const dropTitle = h("strong", {}, "Drop your project ZIP or folder here");
   const zipInput = h("input", { type: "file", id: "zip", accept: ".zip,application/zip", class: "sr-only", "aria-label": "Project ZIP file",
@@ -378,13 +376,11 @@ function startView() {
       h("button", { class: "btn ghost", onclick: async () => { const f = await loadDemo("taskboard"); if (f) { state.file = f; state.folderFiles = null; state.folderPath = ""; state.name = "TaskBoard"; render(); } } }, "Demo: TaskBoard")),
     zipInput, folderInput);
   syncStart = () => {
-    const hasInput = !!(state.file || (state.folderFiles && state.folderFiles.length) || state.folderPath.trim() || state.repo.trim() || state.paste.trim());
+    const hasInput = !!(state.file || (state.folderFiles && state.folderFiles.length) || state.repo.trim());
     startBtn.disabled = !(hasInput && state.consent) || !!state.busy;
     if (state.folderFiles && state.folderFiles.length) {
       const rootName = state.folderFiles[0]?.webkitRelativePath?.split("/")[0] || `${state.folderFiles.length} files`;
       dropTitle.textContent = `Selected folder: ${rootName} (${state.folderFiles.length} files)`;
-    } else if (state.folderPath.trim()) {
-      dropTitle.textContent = `Local path: ${state.folderPath.trim()}`;
     } else if (state.file) {
       dropTitle.textContent = `Selected: ${state.file.name}`;
     } else {
@@ -399,20 +395,10 @@ function startView() {
       h("p", { class: "muted", style: "font-size:17px;margin:0" }, "Upload your project. RakshakAI finds common security mistakes, shows the evidence and suggests a fix. A human always makes the final call.")),
     h("div", { class: "card", style: "display:flex;flex-direction:column;gap:18px" },
       errorBox(), drop,
-      h("div", { class: "field" }, h("label", { for: "folderpath" }, "Or enter local folder path on disk"),
-        h("input", { type: "text", id: "folderpath", value: state.folderPath, placeholder: "e.g. E:\\GODS EYE VIEW or /path/to/project", autocomplete: "off",
-          oninput: (e) => { state.folderPath = e.target.value; state.file = null; state.folderFiles = null; syncStart(); } }),
-        h("span", { class: "muted" }, "Directly scans a folder already on your disk without zipping.")),
       h("div", { class: "field" }, h("label", { for: "repo" }, "Or scan a public GitHub repository"),
         h("input", { type: "text", id: "repo", value: state.repo, placeholder: "https://github.com/owner/repo", autocomplete: "off",
           oninput: (e) => { state.repo = e.target.value; syncStart(); } }),
         h("span", { class: "muted" }, "Public repositories only. The code is downloaded as a ZIP and only read.")),
-      h("div", { class: "field" }, h("label", { for: "paste" }, "Or paste code"),
-        h("div", { class: "row" }, h("input", { type: "text", id: "pastename", value: state.pasteName, maxlength: 80, "aria-label": "File name for the pasted code", style: "max-width:220px",
-          oninput: (e) => { state.pasteName = e.target.value; } }), h("span", { class: "muted" }, "File name (use requirements.txt to check dependencies)")),
-        h("textarea", { id: "paste", rows: 6, placeholder: "Paste a file here, for example your app.py", spellcheck: "false", value: state.paste,
-          oninput: (e) => { state.paste = e.target.value; syncStart(); } }),
-        h("span", { class: "muted" }, "Order of use: Folder / Path / ZIP, then GitHub URL, then pasted code.")),
       h("div", { class: "field" }, h("label", { for: "baseline-file" }, "Baseline file (optional)"),
         h("input", { type: "file", id: "baseline-file", accept: ".json,application/json", onchange: (e) => onBaselineFile(e.target.files[0]) }),
         h("span", { class: "muted" }, state.baselineName ? `Using baseline: ${state.baselineName}. Findings you accepted earlier stay listed but are not counted.` : "A list of findings you accepted earlier, from “Download baseline”. Keeps noisy results under control between scans.")),
